@@ -1,0 +1,230 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; color: #1d1d1f; background: #fafafa;
+  font-family: "Yu Gothic UI", "Meiryo", "Segoe UI", sans-serif; font-size: 15px;
+}
+header {
+  display: flex; align-items: center; gap: 24px;
+  padding: 10px 20px; background: #fff; border-bottom: 1px solid #ddd;
+  /* 規則の一覧などでページを下へ動かしても、タブが画面の上に残るように（2026-12-20 利用者の指摘） */
+  position: sticky; top: 0; z-index: 20;
+}
+h1 { font-size: 18px; margin: 0; font-weight: 600; }
+#tabs button {
+  border: none; background: none; padding: 8px 14px; font-size: 15px; cursor: pointer;
+  border-bottom: 2px solid transparent; color: #555;
+}
+#tabs button.on { color: #1d1d1f; border-bottom-color: #2563eb; font-weight: 600; }
+
+/* ページ全体は動かさない: 上の帯の下を、作業の欄（または規則の一覧）がちょうど埋める。
+   前は高さを 100vh - 53px と決め打ちしていて、帯が 53px より高いとページ全体が少し動いた */
+html, body { height: 100%; }
+body { display: flex; flex-direction: column; }
+header { flex: none; }
+#work { display: flex; flex: 1; min-height: 0; }
+#side {
+  width: 360px; flex: none; overflow-y: auto; padding: 16px;
+  background: #fff; border-right: 1px solid #ddd;
+}
+#view { flex: 1; overflow: auto; padding: 16px 24px; }
+
+label { font-weight: 600; display: block; margin-bottom: 6px; }
+.row { display: flex; gap: 6px; }
+input[type=text] {
+  flex: 1; font-size: 16px; padding: 6px 8px; border: 1px solid #bbb; border-radius: 4px;
+  font-family: "Cambria Math", "Cambria", "Yu Gothic UI", serif;
+}
+select { width: 100%; margin-top: 8px; padding: 5px; font-size: 14px; }
+button {
+  font: inherit; font-size: 14px; padding: 5px 10px; cursor: pointer;
+  border: 1px solid #bbb; border-radius: 4px; background: #fff;
+}
+button:hover { background: #f0f4ff; border-color: #2563eb; }
+.hint { font-size: 12.5px; color: #666; line-height: 1.6; }
+code { background: #f2f2f2; padding: 0 4px; border-radius: 3px; font-family: Consolas, monospace; font-size: 13.5px; color: #111; }
+
+#panel { margin-top: 18px; border-top: 1px solid #eee; padding-top: 12px; }
+#panel h3 { font-size: 15px; margin: 4px 0 8px; }
+#panel h4 { font-size: 13px; margin: 14px 0 6px; color: #555; font-weight: 600; }
+#panel .fm-big { font-size: 19px; }
+#panel .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+#panel .btns.help { margin: 10px 0 4px; }
+.hintbox { margin-top: 8px; padding: 8px 10px; background: #f6f8fc; border-left: 3px solid #2563eb; font-size: 13.5px; line-height: 1.8; }
+.hintbox button { margin-top: 6px; }
+#panel .desc { font-size: 12.5px; color: #555; margin: 4px 0; line-height: 1.6; }
+.muted { color: #777; font-size: 13px; line-height: 1.6; }
+.warn { color: #b42318; font-size: 13px; line-height: 1.6; }
+.argform { margin-top: 10px; padding: 10px; border: 1px solid #ccc; border-radius: 4px; }
+.argform p { margin: 0 0 8px; font-size: 13px; line-height: 1.6; }
+.argform .row { margin-top: 8px; }
+
+#toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
+#toolbar button.on { background: #dbe6ff; border-color: #2563eb; }
+button:disabled { color: #aaa; border-color: #ddd; background: #fafafa; cursor: default; }
+label.check { display: inline-flex; align-items: center; gap: 4px; font-weight: normal; font-size: 13px; margin: 0 0 0 8px; }
+#status { font-size: 14px; margin-bottom: 4px; }
+#status.done { color: #1a7f37; font-weight: 600; }
+#msg { font-size: 13px; min-height: 1.4em; color: #b42318; }
+#msg.info { color: #555; }
+#tree { padding: 24px 10px 24px; min-height: 160px; overflow-x: auto; }
+#latex-out { width: 100%; height: 160px; margin-top: 10px; font-family: Consolas, monospace; font-size: 12px; }
+details.hint summary { cursor: pointer; color: #444; font-weight: 600; margin-top: 10px; }
+table.abbr { border-collapse: collapse; margin: 4px 0; }
+table.abbr td { padding: 1px 10px 1px 0; }
+table.abbr td:first-child { font-family: 'LM Roman', 'LM Math', serif; font-size: 16px; color: #111; }
+
+/* ---- 解説 ---- */
+#explain { margin-top: 16px; border-top: 1px solid #ddd; padding-top: 8px; font-size: 14px; line-height: 1.9; }
+#explain h3 { font-size: 15px; margin: 4px 0; }
+#explain ul { list-style: none; margin: 0; padding-left: 1.4em; border-left: 1px dotted #ccc; }
+#explain ul.ex-tree { padding-left: 0; border-left: none; }
+.ex-line { cursor: pointer; padding: 0 4px; border-radius: 3px; }
+.ex-line:hover { background: #f0f4ff; }
+.ex-line.sel { background: #dbe6ff; }
+
+/* ---- 証明木（LaTeX の bussproofs に似せる） ---- */
+.m { font-family: 'LM Roman', 'LM Math', 'Cambria Math', serif; }
+.m i { font-style: italic; }
+#panel .m, .ex-line .m, .hintbox .m, button .m { font-size: 1.12em; }
+.pt-node { display: inline-flex; flex-direction: column; align-items: center; vertical-align: bottom; line-height: 1.15; }
+.pt-node.has-label { padding-right: 2.4em; }
+/* いちばん右の前提の規則名は、下の線の上に掛からないように外へ出す */
+.pt-prems > .pt-node.has-label:last-child { margin-right: -2.4em; }
+.pt-node.has-label > .pt-prems { margin-right: 0; }
+.pt-prems { display: flex; align-items: flex-end; gap: 1.5em; }
+.pt-line { align-self: stretch; border-top: 0.8px solid #000; position: relative; margin: 2px 0 3px; height: 0; }
+.pt-label {
+  position: absolute; left: 100%; top: -0.62em; padding-left: 0.25em;
+  font-family: 'LM Roman', 'LM Math', serif; font-size: 0.72em; white-space: nowrap; color: #000;
+}
+.pt-label sup { font-size: 0.75em; vertical-align: 0.5em; line-height: 0; }
+.pt-concl {
+  white-space: nowrap; padding: 0 0.15em; border-radius: 2px; cursor: pointer;
+  font-family: 'LM Roman', 'LM Math', 'Cambria Math', serif; font-size: 20px; color: #000;
+}
+.pt-concl sup { font-size: 0.65em; vertical-align: 0.6em; line-height: 0; }
+.pt-concl:hover { background: #eef3ff; }
+.pt-concl.open { outline: 1.2px dashed #2563eb; outline-offset: 1px; }
+.pt-concl.sel { background: #dbe6ff; }
+.pt-concl.bad { outline-color: #d92d20; color: #b42318; }
+.pt-concl.fail::after { content: " ×"; color: #d92d20; }
+.fm.click { border-bottom: 1.2px solid #2563eb; cursor: pointer; }
+.fm.click:hover { background: #c7d7fe; }
+.fm.prin { text-decoration: underline; text-decoration-color: #e8740c; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.vd { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.vd .dots { line-height: 1; }
+
+/* ---- 規則の一覧 ---- */
+#guide { flex: 1; min-height: 0; overflow-y: auto; padding: 16px max(24px, calc((100% - 980px) / 2)) 60px; line-height: 1.8; }
+#guide h2 { font-size: 18px; border-bottom: 1px solid #ddd; padding-bottom: 4px; margin-top: 32px; }
+#guide .rules { display: flex; flex-wrap: wrap; gap: 24px 56px; align-items: flex-end; margin: 14px 0 10px; line-height: 1.15; }
+#guide .rule { display: flex; flex-direction: column; align-items: center; }
+#guide .rule .pt-concl { cursor: default; }
+#guide .rule .pt-concl:hover { background: none; }
+#guide .rule .name { font-size: 12px; color: #555; margin-top: 4px; }
+
+/* ---- 部品置き場 ---- */
+#parts { margin-top: 18px; border-top: 1px solid #ddd; padding-top: 8px; }
+#parts h3 { font-size: 15px; margin: 4px 0; }
+.parts-add { flex-wrap: wrap; margin: 6px 0 10px; }
+.parts-add input { min-width: 220px; }
+.parts-list { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin: 8px 0; }
+.part { border: 1px solid #d0d0d0; border-radius: 4px; padding: 6px 12px 8px; background: #fff; cursor: pointer; }
+.part:hover { border-color: #2563eb; }
+.part.on { border: 2px solid #2563eb; background: #f3f7ff; padding: 5px 11px 7px; }
+.part .pt-concl { cursor: pointer; }
+.part-no { font-size: 11.5px; color: #666; margin-bottom: 4px; }
+.part-hyps { font-size: 12px; color: #666; margin-top: 4px; }
+.parts-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+button.danger { color: #b42318; }
+#panel .btns.small button { font-size: 12.5px; padding: 2px 6px; }
+
+/* ---- 式の構造（マウスを乗せた部分式） ---- */
+.sf.hl { background: #fff4d6; border-radius: 2px; }
+.sf.hl > .op { color: #d9480f; }
+.sf.hl > .sf:first-child { background: #e3edff; }
+.sf.hl > .op ~ .sf { background: #e2f5e6; }
+
+/* ---- 真理値表 ---- */
+#truth { margin-top: 16px; border-top: 1px solid #ddd; padding-top: 8px; }
+#truth h3 { font-size: 15px; margin: 4px 0 8px; }
+table.tt { border-collapse: collapse; font-size: 14px; }
+table.tt th { font-weight: normal; padding: 2px 10px; border-bottom: 1px solid #333; white-space: nowrap; }
+table.tt th.main { font-weight: bold; }
+table.tt td { text-align: center; padding: 1px 10px; }
+table.tt td.f { color: #999; }
+table.tt td.main { font-weight: bold; }
+table.tt td.main.f { color: #b42318; }
+table.tt tr.cx td { background: #fdecea; }
+table.tt td.note { color: #b42318; text-align: left; font-size: 12.5px; }
+
+/* ---- 問題集 ---- */
+#problems { margin-top: 10px; }
+#problems summary { cursor: pointer; font-weight: 600; color: #333; }
+#problem-list { max-height: 320px; overflow-y: auto; border: 1px solid #e3e3e3; border-radius: 4px; padding: 2px 0; }
+#problem-list .lv { font-size: 12px; color: #555; font-weight: 600; padding: 6px 8px 2px; }
+#problem-list .prob { padding: 2px 8px; cursor: pointer; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#problem-list .prob:hover { background: #f0f4ff; }
+.marks { display: inline-block; width: 2.6em; font-size: 12px; }
+.mk { display: inline-block; width: 1.2em; text-align: center; }
+.mk.ok { color: #1a7f37; font-weight: bold; }
+.mk.seen { color: #b54708; }
+.mk.none { color: #ccc; }
+
+/* ---- 見比べる ---- */
+.cmp { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+.cmp-col { flex: 1 1 380px; min-width: 0; }
+.cmp-col h3, .cmp-h { font-size: 15px; margin: 4px 0; }
+.cmp-tree { overflow-x: auto; padding: 8px 0 12px; }
+.pt-label.pair, span.pair { border-radius: 3px; padding: 0 2px; }
+.c-imp { color: #1f5fbf; } .c-and { color: #1a7f37; } .c-or { color: #b54708; }
+.c-not { color: #8a3ffc; } .c-bot { color: #b42318; } .c-ax { color: #555; }
+.pair-on { background: #ffe58a !important; outline: 1px solid #e0b400; }
+table.pairs { border-collapse: collapse; font-size: 14px; margin: 4px 0 8px; }
+table.pairs th { font-weight: normal; color: #555; padding: 2px 10px; border-bottom: 1px solid #ccc; text-align: left; }
+table.pairs td { padding: 1px 10px; }
+
+/* ---- 一階述語論理 ---- */
+.lb-x { font-style: italic; color: #666; }
+.c-all { color: #0e7c86; } .c-ex { color: #9c2c77; }
+.pt-concl.cut::after { content: " ?"; color: #b54708; }
+
+/* ---- 左の欄の幅を変える境目（2026-12-20 利用者の指摘） ---- */
+#splitter {
+  flex: none; width: 7px; cursor: col-resize; background: #f3f3f3;
+  border-right: 1px solid #ddd; touch-action: none;
+}
+#splitter:hover, #splitter.drag, #splitter:focus { background: #c7d7fb; outline: none; }
+#side { border-right: none; }
+body.resizing { cursor: col-resize; user-select: none; }
+
+/* 入力欄の横のボタン（使う・やめる）が狭まって縦書きのようにならないように */
+.row > button { flex: none; white-space: nowrap; }
+.row > input[type=text] { min-width: 0; }
+.argform .row { flex-wrap: wrap; }
+.argform .row > input[type=text] { flex: 1 1 9em; }
+
+/* ---- 押したときだけ重ねて出す欄 ---- */
+.row.tools { margin-top: 8px; }
+.row.tools button { font-size: 13px; padding: 3px 9px; }
+.pop-btn[aria-expanded=true] { background: #eef3ff; border-color: #2563eb; }
+.popover {
+  position: fixed; z-index: 40; width: 400px; max-width: calc(100vw - 16px); overflow-y: auto;
+  background: #fff; border: 1px solid #bbb; border-radius: 6px; padding: 10px 12px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.18);
+}
+.popover p { margin: 4px 0 8px; }
+#problems-pop #problem-list { max-height: none; border: none; }
+
+/* ---- 左の欄を短く（2026-12-20） ---- */
+#panel { margin-top: 12px; }
+#panel h4 { margin: 10px 0 5px; }
+#panel .ruledesc { min-height: 3.2em; margin-top: 10px; padding: 6px 8px; background: #f7f7f7; border-radius: 4px; }
+#panel .argform button.back { margin-top: 10px; }
+#panel details.more { margin-top: 12px; font-size: 13px; }
+#panel details.more summary { cursor: pointer; color: #555; }
+.hintbox .btns { margin-top: 6px; }
+
+.grp { display: grid; grid-template-columns: 4.2em 1fr; gap: 6px; align-items: start; margin-top: 8px; }
+.grp .gl { font-size: 12.5px; color: #555; font-weight: 600; padding-top: 6px; }

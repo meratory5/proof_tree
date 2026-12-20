@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>証明木を組み立てる</title>
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>証明木</h1>
+  <nav id="tabs">
+    <button data-mode="nd">自然演繹</button>
+    <button data-mode="seq">シーケント計算</button>
+    <button data-mode="cmp">見比べる</button>
+    <button data-mode="guide">規則の一覧・説明</button>
+  </nav>
+</header>
+
+<main id="work">
+  <aside id="side">
+    <section id="input-sec">
+      <label for="formula">証明したい式（Lean 4 の書き方）</label>
+      <div class="row">
+        <input id="formula" type="text" spellcheck="false" autocomplete="off" placeholder="例: p ∧ q → q ∧ p">
+        <button id="start">はじめる</button>
+      </div>
+      <div class="row tools">
+        <button id="problems-btn" class="pop-btn" aria-expanded="false" title="問題を選ぶ（選ぶと閉じる）">問題集 <span id="problem-count" class="muted"></span> ▾</button>
+        <button id="help-btn" class="pop-btn" aria-expanded="false" title="\and などの打ち方と、式の書き方">記号の入れ方 ▾</button>
+      </div>
+    </section>
+    <section id="panel"></section>
+  </aside>
+  <div id="splitter" role="separator" aria-orientation="vertical" tabindex="0"
+       title="ドラッグで左の欄の幅を変える（ダブルクリックで元に戻す。← → キーでも動く）"></div>
+
+  <section id="view">
+    <div id="toolbar">
+      <button id="undo" title="Ctrl+Z">↶ 元に戻す</button>
+      <button id="redo" title="Ctrl+Y">↷ やり直す</button>
+      <button id="answer">答えを見る</button>
+      <button id="clear">はじめからやり直す</button>
+      <button id="explain-btn">解説</button>
+      <button id="truth-btn" title="原子式の真・偽のすべての組み合わせで、式が真か偽かを表にする">真理値表</button>
+      <button id="latex">LaTeX で書き出す</button>
+      <button id="lean" title="自然演繹の木を Lean 4 の証明（項）にする">Lean で書き出す</button>
+      <label class="check" title="→ が右から結び付くことなどを、括弧で確かめる"><input type="checkbox" id="fullparen"> 括弧を全部付ける</label>
+      <label class="check" id="intu-wrap" title="背理法（RAA）を使わない論理。¬¬p → p や p ∨ ¬p は証明できなくなる"><input type="checkbox" id="intu"> 直観主義（RAA を使わない）</label>
+      <label class="check" id="autoclose-wrap"><input type="checkbox" id="autoclose" checked> 仮定と同じ目標は自動で閉じる</label>
+    </div>
+    <div id="status"></div>
+    <div id="msg"></div>
+    <div id="tree"></div>
+    <section id="parts" hidden></section>
+    <section id="explain" hidden></section>
+    <section id="truth" hidden></section>
+    <textarea id="latex-out" hidden readonly></textarea>
+  </section>
+</main>
+
+<main id="guide" hidden></main>
+
+<!-- 押したときだけ重ねて出す（2026-12-20 利用者「問題なんて選んだらしばらく触らないんだし、ボタン押した時に現れるくらいでいい」） -->
+<div id="problems-pop" class="popover" hidden>
+  <p class="muted">押すと、いまのタブで始まる。印は 左が自然演繹、右がシーケント計算（✓ 自分で解いた、△ 答えを見た）。記録はこのブラウザに残る。</p>
+  <div id="problem-list"></div>
+</div>
+<div id="help-pop" class="popover hint" hidden>
+        <p><code>\</code> のあとに名前を打って空白を打つと、記号に変わる（VS Code の Lean 拡張と同じ）。</p>
+        <table class="abbr">
+          <tr><td>∧</td><td><code>\and</code></td><td><code>/\</code></td><td>かつ</td></tr>
+          <tr><td>∨</td><td><code>\or</code></td><td><code>\/</code></td><td>または</td></tr>
+          <tr><td>→</td><td><code>\to</code></td><td><code>-&gt;</code></td><td>ならば</td></tr>
+          <tr><td>¬</td><td><code>\not</code></td><td></td><td>でない</td></tr>
+          <tr><td>↔</td><td><code>\iff</code></td><td><code>&lt;-&gt;</code></td><td>同値</td></tr>
+          <tr><td>⊥</td><td><code>\bot</code></td><td><code>False</code></td><td>矛盾</td></tr>
+          <tr><td>⊢</td><td><code>\|-</code></td><td></td><td>左が前提、右が結論</td></tr>
+          <tr><td>∀</td><td><code>\forall</code></td><td><code>\all</code></td><td>すべての</td></tr>
+          <tr><td>∃</td><td><code>\exists</code></td><td><code>\ex</code></td><td>ある</td></tr>
+        </table>
+        <p>前提があるときは <code>p → q, p ⊢ q</code> のように ⊢ の左に並べる。
+          結び付きは Lean と同じ: ¬ ＞ ∧ ＞ ∨ ＞ → ＞ ↔。∧ ∨ → は右から（p → q → r は p → (q → r)）。</p>
+        <p>一階述語論理: <code>∀ x, P x → Q x</code>、<code>∃ x y, R x y</code>。述語は <code>P x</code> のように名前を並べる。∀ ∃ は Lean と同じく右の端まで届く（<code>∀ x, P x → Q x</code> は <code>∀ x, (P x → Q x)</code>）。項は名前だけ（関数記号は使えない）。</p>
+</div>
+
+
+<script src="js/logic.js"></script>
+<script src="js/problems.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
