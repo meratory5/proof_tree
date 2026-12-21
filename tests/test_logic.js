@@ -15,7 +15,9 @@ for (const s of forms) {
   const f = L.parseFormula(s);
   check('読み直し ' + s + ' → ' + L.show(f), L.eq(L.parseFormula(L.show(f)), f));
 }
-check('→ は右結合', L.show(L.parseFormula('A -> B -> C')) === 'A → B → C');
+check('→ は右結合', L.eq(L.parseFormula('A -> B -> C'), L.parseFormula('A -> (B -> C)')));
+check('→ の右の → には括弧を付けて見せる', L.show(L.parseFormula('A -> B -> C')) === 'A → (B → C)');
+check('→ の左の → にも括弧', L.show(L.parseFormula('(A -> B) -> C')) === '(A → B) → C');
 check('左の → に括弧', L.show(L.parseFormula('(A -> B) -> C')) === '(A → B) → C');
 check('∧ と ∨ が混ざると括弧', L.show(L.parseFormula('A & B | C')) === '(A ∧ B) ∨ C');
 check('¬ の後の二項に括弧', L.show(L.parseFormula('~(A & B)')) === '¬(A ∧ B)');

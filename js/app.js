@@ -1509,6 +1509,7 @@
       $('#explain').hidden = true;
       $('#parts').hidden = true;
       $('#truth').hidden = true;
+      renderNext();
       return;
     }
     if (S.mode === 'cmp') {
@@ -1518,6 +1519,7 @@
       $('#parts').hidden = true;
       $('#explain').hidden = true;
       renderTruth(st);
+      renderNext();
       return;
     }
     if (S.mode === 'nd') {
@@ -1544,6 +1546,40 @@
     renderExplain(st);
     renderTruth(st);
     renderProblems();
+    renderNext();
+  }
+
+  // ---- 次の問題（問題集の並びの次。自然演繹のタブでは「証明できない」問題を飛ばす） ----
+  function probList() { return (window.PROBLEMS || []).flatMap(lv => lv.items.map(([text, kind]) => ({ text, kind, level: lv.level }))); }
+  function nextProblem() {
+    const list = probList(), st = S[S.mode];
+    let i = -1;
+    if (st) {
+      const k = recKey('x', st.text);
+      i = list.findIndex(p => recKey('x', p.text) === k);
+    }
+    for (let j = i + 1; j < list.length; j++) {
+      if (S.mode === 'nd' && list[j].kind === 'x') continue;
+      return list[j];
+    }
+    return null;
+  }
+  function renderNext() {
+    const b = $('#next-prob');
+    b.hidden = S.mode === 'guide';
+    const p = nextProblem();
+    b.disabled = !p;
+    b.title = p ? '次の問題（' + p.level + '）: ' + p.text : 'これが問題集の最後の問題です';
+    // いまの木が完成していたら（または反例が見つかったら）目立たせる
+    const done = $('#status').classList.contains('done') || (S.mode === 'seq' && S.seq && seqFails(S.seq.root).some(x => !x.cut));
+    b.classList.toggle('primary', !!done);
+  }
+  function goNext() {
+    const p = nextProblem();
+    if (!p) return;
+    closePops();
+    $('#formula').value = p.text;
+    start();
   }
 
   // ---- 押したときだけ重ねて出す欄（問題集・記号の入れ方） ----
@@ -1613,6 +1649,7 @@
     renderProblems();
     initSplitter();
     initPops();
+    $('#next-prob').onclick = goNext;
     abbrevInput($('#formula'));
     $('#start').onclick = start;
     $('#formula').onkeydown = e => { if (e.key === 'Enter') start(); };

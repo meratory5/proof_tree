@@ -89,8 +89,10 @@
     const quant = g => g.t === 'all' || g.t === 'ex';
     switch (f.t) {
       case 'atom': return H.wrap(H.atom(f.args ? f.n + ' ' + f.args.join(' ') : f.n));
+      // 中身が二項の式なら括弧を付ける（∃ x, (P x → Q)）。Lean では無くても右の端まで届くので同じだが、
+      // 無いと (∃ x, P x) → Q と読み違えやすい（2026-12-21）
       case 'all': case 'ex': return H.wrap(H.op(f.t === 'all' ? '∀' : '∃') + ' ' + H.atom(f.v) + ', '
-        + (full && !atomic(f.a) && !quant(f.a) ? paren(sh(f.a)) : sh(f.a)));
+        + (!atomic(f.a) && !quant(f.a) ? paren(sh(f.a)) : sh(f.a)));
       case 'bot': return H.wrap(H.op('⊥'));
       case 'not': return H.wrap(H.op('¬') + (atomic(f.a) ? sh(f.a) : paren(sh(f.a))));
       case 'and': case 'or': {
@@ -101,7 +103,9 @@
       }
       case 'imp': {
         const l = f.a.t === 'imp' || quant(f.a) || (full && !atomic(f.a)) ? paren(sh(f.a)) : sh(f.a);
-        const r = full && !atomic(f.b) && !quant(f.b) ? paren(sh(f.b)) : sh(f.b);
+        // → の右の → にも括弧を付ける（p → (q → p)）。Lean では無くても同じ意味だが、
+        // 無いと (p → q) → p と読み違えやすい（2026-12-21 利用者の指摘）
+        const r = f.b.t === 'imp' || (full && !atomic(f.b) && !quant(f.b)) ? paren(sh(f.b)) : sh(f.b);
         return H.wrap(l + ' ' + H.op('→') + ' ' + r);
       }
     }
