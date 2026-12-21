@@ -15,7 +15,7 @@
   // （<sup> などのタグの中は変えない）
   const texHTML = s => s.replace(/<[^>]*>|[A-Za-z][A-Za-z0-9_']*/g, m => m[0] === '<' ? m : '<i>' + m + '</i>');
   // 式の HTML。部分式ごとに <span class="sf"> で包み、記号は <span class="op">。
-  // マウスを乗せた部分式の、いちばん外側の記号と左右を色分けする（下の hoverStructure）
+  // 証明木の中でマウスを乗せた部分式だけを濃く残す（下の mouseover）
   const FM_H = {
     atom: n => '<i>' + n + '</i>',
     op: s => '<span class="op">' + s + '</span>',
@@ -1674,14 +1674,16 @@
       if (!t || S.mode !== 'cmp') return;
       document.querySelectorAll('[data-pair="' + t.dataset.pair + '"]').forEach(x => x.classList.add('pair-on'));
     });
-    // 式の構造: マウスの下の、いちばん内側の部分式に印を付ける
+    // 式の構造: マウスの下の、いちばん内側の部分式だけを濃く残し、同じ式のほかの部分を薄くする。
+    // 光らせるのは証明木と部品置き場の式だけ（問題集・ボタン・説明の式では何もしない。2026-12-22 利用者の指摘）
     let hl = null;
     document.addEventListener('mouseover', e => {
-      const t = e.target.closest && e.target.closest('.sf');
+      let t = e.target.closest && e.target.closest('.sf');
+      if (t && !t.closest('#tree, #parts')) t = null;
       if (t === hl) return;
-      if (hl) hl.classList.remove('hl');
+      if (hl) { hl.classList.remove('hl'); const m = hl.closest('.m'); if (m) m.classList.remove('hov'); }
       hl = t;
-      if (hl) hl.classList.add('hl');
+      if (hl) { hl.classList.add('hl'); const m = hl.closest('.m'); if (m) m.classList.add('hov'); }
     });
     $('#undo').onclick = undo;
     $('#redo').onclick = redo;

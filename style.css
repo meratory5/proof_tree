@@ -140,11 +140,12 @@ table.abbr td:first-child { font-family: 'LM Roman', 'LM Math', serif; font-size
 button.danger { color: #b42318; }
 #panel .btns.small button { font-size: 12.5px; padding: 2px 6px; }
 
-/* ---- 式の構造（マウスを乗せた部分式） ---- */
-.sf.hl { background: #fff4d6; border-radius: 2px; }
-.sf.hl > .op { color: #d9480f; }
-.sf.hl > .sf:first-child { background: #e3edff; }
-.sf.hl > .op ~ .sf { background: #e2f5e6; }
+/* ---- 式の構造（マウスを乗せた部分式） ----
+   枠や塗りは使わない（入れ子の span の背景は高さがそろわず、ずれて見える）。
+   乗せた部分式だけ元の濃さで残し、同じ式のほかは薄くする。いちばん外側の記号だけ青にする */
+.m.hov { color: #b8b8b8; transition: color .08s; }
+.m.hov .sf.hl { color: #111; }
+.m.hov .sf.hl > .op { color: #2563eb; }
 
 /* ---- 真理値表 ---- */
 #truth { margin-top: 16px; border-top: 1px solid #ddd; padding-top: 8px; }
