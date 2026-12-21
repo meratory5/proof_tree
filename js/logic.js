@@ -77,36 +77,31 @@
 
   // 見せるための文字列。Lean 4 と同じ読み方になるように書く:
   //   強さ ¬ > ∧ > ∨ > →、∧ ∨ → はどれも右結合（A ∧ B ∧ C は A ∧ (B ∧ C)）。
-  //   ただし ∧ と ∨ が混ざるときは、読み違えないように必ず括弧を付ける。
-  // full = 括弧を全部付ける（いちばん外側以外の二項の式すべて）。
+  //   見せるときは、結び付きの強さに頼らず括弧を付ける（下の show の中の説明）。
+  // full = 括弧を全部付ける（¬p にも付ける）。
   // H = 画面用の飾り {atom(n), op(記号), wrap(中身)}（省くと文字列そのまま）
   const PLAIN = { atom: n => n, op: s => s, wrap: s => s };
   function show(f, full = false, H = PLAIN) {
-    const atomic = g => g.t === 'atom' || g.t === 'bot' || g.t === 'not';
+    // 括弧の付け方（2026-12-22 に決め直した。利用者「∧ が → より優先だから括弧いらないだろ、は傲慢。思いやりをもって」）:
+    //   二項の式（∧ ∨ →）や ∀ ∃ が、ほかの式の中に入るときは、結び付きの強さに頼らず、いつも括弧を付ける。
+    //   ¬(p ∨ q) → (¬p ∧ ¬q)、p ∧ (q ∧ r)、(∀ x, P x) → (∃ x, P x) のように。
+    //   ¬p や p だけは括弧なし。full（括弧を全部付ける）では、¬p にも付ける（(¬p) ∧ (¬q)）。
+    //   読み方（優先順位・右結合）は変えていない。括弧を省いて入力しても同じ式として読む
+    const bare = g => g.t === 'atom' || g.t === 'bot' || (!full && g.t === 'not');
     const paren = s => '(' + s + ')';
     const sh = g => show(g, full, H);
-    // ∀ ∃ は Lean と同じく右の端まで届くので、→ の右以外で中に入るときは括弧を付ける
-    const quant = g => g.t === 'all' || g.t === 'ex';
+    const opd = g => bare(g) ? sh(g) : paren(sh(g));
     switch (f.t) {
       case 'atom': return H.wrap(H.atom(f.args ? f.n + ' ' + f.args.join(' ') : f.n));
-      // 中身が二項の式なら括弧を付ける（∃ x, (P x → Q)）。Lean では無くても右の端まで届くので同じだが、
-      // 無いと (∃ x, P x) → Q と読み違えやすい（2026-12-21）
+      // ∀ x, ∃ y, R x y のように量化が続くときは括弧なし
       case 'all': case 'ex': return H.wrap(H.op(f.t === 'all' ? '∀' : '∃') + ' ' + H.atom(f.v) + ', '
-        + (!atomic(f.a) && !quant(f.a) ? paren(sh(f.a)) : sh(f.a)));
+        + (f.a.t === 'all' || f.a.t === 'ex' ? sh(f.a) : opd(f.a)));
       case 'bot': return H.wrap(H.op('⊥'));
-      case 'not': return H.wrap(H.op('¬') + (atomic(f.a) ? sh(f.a) : paren(sh(f.a))));
-      case 'and': case 'or': {
-        const op = H.op(f.t === 'and' ? '∧' : '∨');
-        const l = atomic(f.a) ? sh(f.a) : paren(sh(f.a));
-        const r = atomic(f.b) || (f.b.t === f.t && !full) ? sh(f.b) : paren(sh(f.b));
-        return H.wrap(l + ' ' + op + ' ' + r);
-      }
-      case 'imp': {
-        const l = f.a.t === 'imp' || quant(f.a) || (full && !atomic(f.a)) ? paren(sh(f.a)) : sh(f.a);
-        // → の右の → にも括弧を付ける（p → (q → p)）。Lean では無くても同じ意味だが、
-        // 無いと (p → q) → p と読み違えやすい（2026-12-21 利用者の指摘）
-        const r = f.b.t === 'imp' || (full && !atomic(f.b) && !quant(f.b)) ? paren(sh(f.b)) : sh(f.b);
-        return H.wrap(l + ' ' + H.op('→') + ' ' + r);
+      // ¬ の中は、¬¬p のように ¬ が続くときと p だけのとき以外、括弧を付ける
+      case 'not': return H.wrap(H.op('¬') + (f.a.t === 'atom' || f.a.t === 'bot' || f.a.t === 'not' ? sh(f.a) : paren(sh(f.a))));
+      case 'and': case 'or': case 'imp': {
+        const op = H.op(f.t === 'and' ? '∧' : f.t === 'or' ? '∨' : '→');
+        return H.wrap(opd(f.a) + ' ' + op + ' ' + opd(f.b));
       }
     }
   }

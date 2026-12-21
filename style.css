@@ -327,3 +327,27 @@ ol.steps span { font-size: 12.5px; color: var(--sub); line-height: 1.5; }
 /* 規則の一覧・説明: 文は 1 行を短く（日本語で 40 字ほど）、行間を広く */
 #guide p, #guide li { max-width: 40em; line-height: 1.95; font-size: 15px; }
 #guide h2 { margin-top: 40px; }
+
+/* ==== 規則の一覧・説明（2026-12-22 初めての人向けに書き直した） ==== */
+#guide h3 { font-size: 15px; margin: 24px 0 4px; }
+#guide .rules { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 28px 32px; align-items: end; margin: 18px 0 22px; }
+#guide .rule .reading { font-size: 13px; color: #4b5563; line-height: 1.6; margin-top: 8px; text-align: center; max-width: 15em; }
+.guide-example-wrap { display: flex; gap: 40px; align-items: center; flex-wrap: wrap; margin: 18px 0 8px; }
+.guide-example { font-size: 17px; padding: 8px 4px; }
+ol.guide-steps { margin: 0; padding-left: 1.4em; max-width: 30em; }
+ol.guide-steps li { font-size: 14px !important; line-height: 1.8 !important; margin-bottom: 6px; }
+table.symbols { border-collapse: collapse; margin: 10px 0 14px; }
+table.symbols td { padding: 6px 18px 6px 0; border-bottom: 1px solid var(--line); vertical-align: baseline; }
+table.symbols td.sym { font-size: 17px; white-space: nowrap; }
+table.symbols td.read { font-weight: 600; white-space: nowrap; }
+table.symbols td.desc { color: var(--sub); font-size: 14px; }
+.guide-two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; max-width: 46em; margin: 8px 0 8px; }
+.guide-two b { font-size: 15px; }
+.guide-two p { margin: 4px 0 0; font-size: 14px !important; color: #374151; }
+dl.glossary { display: grid; grid-template-columns: max-content 1fr; gap: 8px 20px; max-width: 46em; font-size: 14px; line-height: 1.7; }
+dl.glossary dt { font-weight: 600; }
+dl.glossary dd { margin: 0; color: #374151; }
+/* 説明の行数が違っても、木の下端がそろうように: 説明の欄を 2 行分の高さに固定し、木をその上に押し下げる */
+#guide .rules { align-items: stretch; }
+#guide .rule { justify-content: flex-end; }
+#guide .rule .reading { min-height: 3.2em; }

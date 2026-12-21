@@ -70,8 +70,9 @@ check('∧ は右結合', L.eq(L.parseFormula('A ∧ B ∧ C'), L.And(L.Atom('A'
 check('∨ は右結合', L.eq(L.parseFormula('A ∨ B ∨ C'), L.Or(L.Atom('A'), L.Or(L.Atom('B'), L.Atom('C')))));
 check('∧ は ∨ より強い', L.eq(L.parseFormula('A ∧ B ∨ C'), L.Or(L.And(L.Atom('A'), L.Atom('B')), L.Atom('C'))));
 check('左の ∧ に括弧', L.show(L.parseFormula('(A ∧ B) ∧ C')) === '(A ∧ B) ∧ C');
-check('右の ∧ は括弧なし', L.show(L.parseFormula('A ∧ (B ∧ C)')) === 'A ∧ B ∧ C');
-check('括弧を全部: 対偶', L.show(L.parseFormula('(p → q) → ¬q → ¬p'), true) === '(p → q) → (¬q → ¬p)');
+check('入れ子の ∧ にも括弧を付けて見せる', L.show(L.parseFormula('A ∧ B ∧ C')) === 'A ∧ (B ∧ C)');
+check('優先順位に頼らず括弧（ド・モルガン）', L.show(L.parseFormula('¬(p ∨ q) → ¬p ∧ ¬q')) === '¬(p ∨ q) → (¬p ∧ ¬q)');
+check('括弧を全部: 対偶', L.show(L.parseFormula('(p → q) → ¬q → ¬p'), true) === '(p → q) → ((¬q) → (¬p))');
 check('括弧を全部: ∧ の右結合', L.show(L.parseFormula('p ∧ q ∧ r ∨ s'), true) === '(p ∧ (q ∧ r)) ∨ s');
 check('括弧を全部で読み直すと同じ式', ['(p → q) → ¬q → ¬p', 'p ∧ q ∧ r ∨ s', '¬(p ∨ q) → ¬p ∧ ¬q', 'p ↔ q']
   .every(x => { const f = L.parseFormula(x); return L.eq(L.parseFormula(L.show(f, true)), f); }));
