@@ -126,10 +126,11 @@
     return provICache.get(k) ? pr : { ok: false, classicalOnly: true };
   }
 
+  // info: 式の性質などの札（灰色の小さな札）。そうでなければ、間違いの知らせ（赤い字）
   function setMsg(text, info) {
     const m = $('#msg');
     m.innerHTML = text || '';
-    m.className = info ? 'info' : '';
+    m.className = !text ? '' : info ? 'tag' : 'err';
   }
 
   // ---- 元に戻す・やり直す ----
@@ -499,7 +500,7 @@
   // 左の欄は「いまの目標と、使える規則」だけにして、スクロールしなくても見えるようにする
   // （2026-12-20 利用者の指摘）。式や項を選ぶ欄は、規則の一覧に足さず、一覧と入れ替えて出す。
   // 規則の説明は、マウスを乗せた規則の分だけを 1 行に出す。
-  function descLine(text) { return html('div', 'desc ruledesc', text || 'ボタンにマウスを乗せると、その規則の説明がここに出ます。'); }
+  function descLine(text) { return html('div', 'desc ruledesc' + (text ? '' : ' empty'), text || '規則にマウスを乗せると、ここに説明'); }
   function hoverDesc(b, line, text) {
     b.addEventListener('mouseenter', () => { line.innerHTML = text; });
     b.addEventListener('focus', () => { line.innerHTML = text; });
@@ -533,9 +534,7 @@
     p.innerHTML = '';
     const n = st.sel;
     if (!n) {
-      p.appendChild(el('p', 'muted', ndOpen(st.root).length
-        ? '木の中の、点線の枠の式（まだ示していない目標）を押すと、使える規則がここに出ます。'
-        : '証明木が完成しています。段を押すと、そこから上を消してやり直せます。「解説」で、この証明を言葉で読めます。'));
+      p.appendChild(ndOpen(st.root).length ? el('p', 'muted', '点線の枠の目標を押すと、使える規則が出ます') : doneCard());
       return;
     }
     if (n.rule) {
@@ -776,18 +775,27 @@
 
   function renderParts(st) {
     const sec = $('#parts');
-    sec.hidden = S.mode !== 'nd' || !st;
+    // 木ができあがっていて部品も無いなら、部品置き場は出さない（使う場面が無い）
+    sec.hidden = S.mode !== 'nd' || !st || (!ndOpen(st.root).length && !(st.parts && st.parts.length));
     if (sec.hidden) return;
     sec.innerHTML = '';
-    sec.appendChild(el('h3', null, '部品置き場（前向きに組む）'));
-    sec.appendChild(el('p', 'muted', '仮定や前提を部品として置き、部品を選んで規則を押すと、下に 1 段伸びた部品になる。'
-      + '結論が目標と同じ部品は、目標を選ぶと左の欄から、その目標にはめ込める。'));
+    const head = el('div', 'parts-head');
+    head.appendChild(el('h3', null, '部品置き場'));
+    head.appendChild(el('span', 'sub', '上から下へ、前向きに組む'));
+    sec.appendChild(head);
+    // 部品がまだ無いときだけ、使い方を 3 つの段で見せる（並びに意味があるので番号を付ける）
+    if (!(st.parts && st.parts.length)) {
+      const steps = el('ol', 'steps');
+      [['仮定を置く', '下の欄に式を入れる'], ['規則で伸ばす', '部品を選んで、左の規則を押す'], ['目標にはめる', '結論が同じ目標を選ぶと、左に出る']]
+        .forEach(([t, d]) => { const li = el('li'); li.appendChild(el('b', null, t)); li.appendChild(el('span', null, d)); steps.appendChild(li); });
+      sec.appendChild(steps);
+    }
 
     // 置く
     const row = el('div', 'row parts-add');
     const inp = el('input');
     inp.type = 'text';
-    inp.placeholder = '仮定にする式（\\and なども使える）';
+    inp.placeholder = '仮定にする式';
     abbrevInput(inp);
     const put = () => {
       let f;
@@ -1057,9 +1065,7 @@
     p.innerHTML = '';
     const n = st.sel;
     if (!n) {
-      p.appendChild(el('p', 'muted', seqOpen(st.root).length
-        ? '木の中の点線の枠（まだ閉じていないシーケント）を押すと、使える規則がここに出ます。下線の式を直接押してもよい。'
-        : '段を押すと、そこから上を消してやり直せます。「解説」で、この証明を言葉で読めます。'));
+      p.appendChild(seqOpen(st.root).length ? el('p', 'muted', '点線の枠を押すと、使える規則が出ます。下線の式を押してもよい') : doneCard());
       return;
     }
     p.appendChild(el('h3', null, n.rule ? '選んだ段' : n.fail ? '閉じられない葉' : 'まだ閉じていないシーケント'));
@@ -1290,9 +1296,12 @@
     const p = $('#panel');
     p.innerHTML = '';
     p.appendChild(el('h3', null, '見比べる'));
-    p.appendChild(el('p', null, '同じ式を、2 つの体系で自動で証明した木です。どちらも自動証明の答えなので、自分で組み立てるときは、それぞれのタブで。'));
-    p.appendChild(el('p', 'muted', '自然演繹の木は「仮定から結論へ」と上から下に書きますが、作るときは下（結論）から考えることが多い。'
-      + 'シーケント計算は、その「下から考える」ことを、そのまま規則にしたものです。'));
+    // 2 つの体系の違いを、読む向きで見せる
+    const d = el('div', 'cmp-dir');
+    d.innerHTML = '<div><span class="arrow">↓</span><b>自然演繹</b><small>仮定から結論へ、上から下に読む</small></div>'
+      + '<div><span class="arrow">↑</span><b>シーケント計算</b><small>結論を、下から上へ分解する</small></div>';
+    p.appendChild(d);
+    p.appendChild(el('p', 'muted', '段の名前に乗せると、もう一方の対応する段が光る'));
   }
 
   // ---- 真理値表 ----
@@ -1325,9 +1334,8 @@
     });
     sec.appendChild(tb);
     const n = t.rows.filter(r => r.counter).length;
-    sec.appendChild(el('p', 'muted', (q.L.length ? '前提が全部真で、結論が' + (q.R.length > 1 ? '全部' : '') + '偽になる行が反例。' : '結論が偽になる行が反例。')
-      + (n ? '反例が ' + n + ' 行あるので、この式は（古典論理でも）証明できない。' : '反例が無いので、この式は古典論理で正しい（恒真）。')
-      + ' 太字の列が、前提と結論。'));
+    sec.appendChild(el('p', 'muted', n ? '反例が ' + n + ' 行。この式は証明できない' : '反例なし。どの行でも真（恒真）'));
+    tb.title = (q.L.length ? '前提が全部真で、結論が偽になる行が反例' : '結論が偽になる行が反例') + '。太字の列が前提と結論';
   }
 
   // ---- 解説（両方の体系で共通の並べ方） ----
@@ -1384,7 +1392,7 @@
     para('<b>シーケント計算</b>は、「Γ ⊢ Δ」（左の式が全部成り立つなら、右の式のどれかが成り立つ）という形を単位にして、'
       + '式を 1 つずつ分解していくもの。どの式を選んでもよく、最後に左右に同じ式が出れば閉じる。機械的に進められるので、'
       + '自動で証明木を作るのに向いている。このアプリの規則は G3c という、構造規則（弱化・縮約）を規則の中にしまった LK の版。');
-    para('どちらのタブでも、困ったら「ヒント（次の一手）」、全部見たければ「答えを見る」、読み方は「解説」。');
+    para('どちらのタブでも、困ったら「ヒント（次の一手）」、全部見たければ「答えを見る」。読み方は、できあがった後の「解説を読む」か、「表示」の「解説」。');
 
     h2('自然演繹の規則');
     g.appendChild(rules([
@@ -1467,13 +1475,14 @@
       const r = provable(q.L, q.R);
       let iok = null;
       if (S.mode === 'nd' && r.ok && !r.unknown) { try { iok = L.provableI(q.L, q.R[0]); } catch (e) { iok = null; } }
-      setMsg(r.unknown ? (L.isFOL(q.R[0] || L.Bot) || q.L.some(L.isFOL) ? '（参考）自動では、証明できるかどうかを決めきれませんでした（一階述語論理では、機械で決められないことがある）。' : '') : !r.ok
-        ? '（参考）この式は証明できません。反例: ' + L.counterText(r.cm)
-        : iok === true ? '（参考）この式は直観主義論理でも証明できます（RAA は要らない）。'
-        : iok === false ? '（参考）この式は古典論理でだけ証明できます（RAA が要る。直観主義論理では証明できない）。'
-        : S.mode === 'nd' && [...q.L, ...q.R].some(L.isFOL)
-          ? '（参考）この式は古典論理で証明できます。直観主義論理での証明は、自動では見つかりませんでした（一階述語論理では、見つからなくても証明できないとは限らない）。'
-        : '（参考）この式は古典論理で証明できます。', true);
+      // 式の性質は、木の上に小さな札で出す（長い文は書かない。2026-12-22）
+      const fol = [...q.L, ...q.R].some(L.isFOL);
+      setMsg(r.unknown ? '証明できるか、自動では決めきれない'
+        : !r.ok ? '証明できない式。反例: ' + L.counterText(r.cm)
+        : iok === true ? '直観主義でも証明できる'
+        : iok === false ? '古典論理でだけ証明できる（RAA が要る）'
+        : S.mode === 'nd' && fol ? '古典論理で証明できる'
+        : '証明できる', true);
     } catch (e) {
       setMsg(e.message);
     }
@@ -1489,22 +1498,26 @@
     if (S.mode === 'guide') return;
     $('#autoclose-wrap').hidden = S.mode !== 'nd';
     // 見比べるタブでは、組み立てのボタンを出さない
-    ['#undo', '#redo', '#answer', '#clear', '#explain-btn', '#latex'].forEach(x => $(x).hidden = S.mode === 'cmp');
+    ['#undo', '#redo', '#answer', '#clear', '#explain-wrap', '#export-btn'].forEach(x => $(x).hidden = S.mode === 'cmp');
+    // 式がまだ無いとき・見比べるタブでは、組み立ての操作を出さない
+    $('#undo').parentElement.hidden = $('#answer').parentElement.hidden = S.mode === 'cmp' || !S[S.mode];
+    $('#export-btn').hidden = S.mode === 'cmp' || !S[S.mode];
     const st = S[S.mode];
     const tree = $('#tree');
     tree.innerHTML = '';
     const status = $('#status');
     status.className = '';
+    status.title = '';
     $('#undo').disabled = !st || !st.undo.length;
     $('#redo').disabled = !st || !st.redo.length;
-    ['#answer', '#clear', '#explain-btn', '#latex', '#lean'].forEach(s => $(s).disabled = !st);
+    ['#answer', '#clear', '#export-btn'].forEach(s => $(s).disabled = !st);
     $('#lean').hidden = S.mode !== 'nd';
     $('#intu-wrap').hidden = S.mode !== 'nd';
-    $('#explain-btn').classList.toggle('on', S.explain);
-    $('#truth-btn').classList.toggle('on', !!S.truth);
-    $('#truth-btn').disabled = !st;
+    $('#explain-chk').checked = !!S.explain;
+    $('#truth-chk').checked = !!S.truth;
+    $('#statusline').hidden = !st;
     if (!st) {
-      status.textContent = '左の欄に式を入れて「はじめる」を押すか、問題集から選んでください。';
+      tree.appendChild(emptyState());
       $('#panel').innerHTML = '';
       $('#explain').hidden = true;
       $('#parts').hidden = true;
@@ -1526,21 +1539,23 @@
       tree.appendChild(renderND(st.root, st));
       panelND(st);
       const open = ndOpen(st.root).length;
-      if (open) status.textContent = 'まだ示していない目標: ' + open + ' 個';
-      else { status.textContent = '証明木が完成しました。'; status.className = 'done'; record(st, 'proved'); }
+      if (open) status.textContent = '残りの目標 ' + open;
+      else { status.textContent = '✓ 完成'; status.className = 'done'; record(st, 'proved'); }
     } else {
       tree.appendChild(renderSeq(st.root, st));
       panelSeq(st);
       const open = seqOpen(st.root).length, fails = seqFails(st.root);
       if (fails.length && fails.every(x => x.cut)) {
-        status.textContent = '自動では探しきれない葉（?）があります。一階述語論理では、証明できるかどうかを機械で決めきれないことがあります。';
+        status.textContent = '? 探しきれない葉がある';
+        status.title = '一階述語論理では、証明できるかどうかを機械で決めきれないことがある';
       } else if (fails.length) {
         const ff = fails.find(x => !x.cut);
-        status.textContent = '閉じられない葉があります（×）。この式は証明できません。反例: '
-          + L.counterText(L.counterModel(ff));
+        status.textContent = '× 閉じられない葉がある';
+        status.className = 'bad';
+        setMsg('反例: ' + L.counterText(L.counterModel(ff)), true);
         record(st, 'counter');
-      } else if (open) status.textContent = 'まだ閉じていないシーケント: ' + open + ' 個';
-      else { status.textContent = '証明木が完成しました。'; status.className = 'done'; record(st, 'proved'); }
+      } else if (open) status.textContent = '残りのシーケント ' + open;
+      else { status.textContent = '✓ 完成'; status.className = 'done'; record(st, 'proved'); }
     }
     renderParts(st);
     renderExplain(st);
@@ -1563,6 +1578,33 @@
       return list[j];
     }
     return null;
+  }
+  // 木ができあがったときの左の欄: 次にできることを 2 つだけ
+  function doneCard() {
+    const fails = S.mode === 'seq' && seqFails(S.seq.root).length;
+    const d = el('div', 'donecard' + (fails ? ' bad' : ''));
+    d.appendChild(el('p', 'dc-title', fails ? 'この式は証明できない' : '証明できました'));
+    d.appendChild(el('p', 'dc-sub', fails ? '× の葉から反例が読める' : '段を押すと、そこから上をやり直せる'));
+    const row = el('div', 'btns');
+    const nx = el('button', 'primary', '次の問題');
+    nx.onclick = goNext;
+    nx.disabled = !nextProblem();
+    const ex = el('button', null, S.explain ? '解説を閉じる' : '解説を読む');
+    ex.onclick = () => { S.explain = !S.explain; update(); };
+    row.appendChild(nx);
+    row.appendChild(ex);
+    d.appendChild(row);
+    return d;
+  }
+  // 式がまだ無いときの、木の場所
+  function emptyState() {
+    const d = el('div', 'empty');
+    d.innerHTML = '<p class="empty-title">証明したい式を入れて、はじめましょう</p>'
+      + '<p class="empty-sub">例 <span class="m">' + L.show(L.parseFormula('p ∧ q → q ∧ p'), false, FM_H) + '</span></p>';
+    const b = el('button', 'primary', '問題集から選ぶ');
+    b.onclick = e => { e.stopPropagation(); togglePop($('#problems-btn'), $('#problems-pop')); };
+    d.appendChild(b);
+    return d;
   }
   function renderNext() {
     const b = $('#next-prob');
@@ -1597,11 +1639,15 @@
     pop.style.left = Math.max(8, r.left) + 'px';
     pop.style.maxHeight = (window.innerHeight - r.bottom - 16) + 'px';
     pop.hidden = false;
+    // 右に寄ったボタンでは、欄の右端をボタンの右端にそろえる（画面の外にはみ出さない）
+    if (r.left + pop.offsetWidth > window.innerWidth - 8) pop.style.left = Math.max(8, r.right - pop.offsetWidth) + 'px';
     btnEl.setAttribute('aria-expanded', 'true');
   }
   function initPops() {
     $('#problems-btn').onclick = e => { e.stopPropagation(); togglePop(e.currentTarget, $('#problems-pop')); };
     $('#help-btn').onclick = e => { e.stopPropagation(); togglePop(e.currentTarget, $('#help-pop')); };
+    $('#view-btn').onclick = e => { e.stopPropagation(); togglePop(e.currentTarget, $('#view-pop')); };
+    $('#export-btn').onclick = e => { e.stopPropagation(); togglePop(e.currentTarget, $('#export-pop')); };
     // 外を押す・Esc で閉じる
     document.addEventListener('click', e => { if (!e.target.closest('.popover')) closePops(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closePops(); });
@@ -1708,8 +1754,8 @@
       setMsg('');
       update();
     };
-    $('#explain-btn').onclick = () => { S.explain = !S.explain; update(); };
-    $('#truth-btn').onclick = () => { S.truth = !S.truth; update(); };
+    $('#explain-chk').onchange = e => { S.explain = e.target.checked; update(); };
+    $('#truth-chk').onchange = e => { S.truth = e.target.checked; update(); };
     $('#autoclose').onchange = () => {
       const st = S.nd;
       if (st && $('#autoclose').checked) { act(st, () => autoClose(st, st.root)); update(); }
@@ -1717,6 +1763,7 @@
     $('#lean').onclick = () => {
       const st = S.nd;
       if (!st || S.mode !== 'nd') return;
+      closePops();
       const code = L.toLean(st.root, st.root.ctx);
       const out = $('#latex-out');
       out.value = '-- Lean 4（mathlib なし）でそのまま通る形。まだ示していない目標は sorry。\n'
@@ -1729,6 +1776,7 @@
     $('#latex').onclick = () => {
       const st = S[S.mode];
       if (!st) return;
+      closePops();
       const body = S.mode === 'nd' ? ndTex(st.root) : seqTex(st.root);
       const out = $('#latex-out');
       out.value = '% \\usepackage{bussproofs}\n\\begin{prooftree}\n' + body + '\n\\end{prooftree}\n';

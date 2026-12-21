@@ -21,7 +21,7 @@
 <main id="work">
   <aside id="side">
     <section id="input-sec">
-      <label for="formula">証明したい式（Lean 4 の書き方）</label>
+      <label for="formula">証明したい式</label>
       <div class="row">
         <input id="formula" type="text" spellcheck="false" autocomplete="off" placeholder="例: p ∧ q → q ∧ p">
         <button id="start">はじめる</button>
@@ -38,21 +38,22 @@
 
   <section id="view">
     <div id="toolbar">
-      <button id="next-prob">次の問題 →</button>
-      <button id="undo" title="Ctrl+Z">↶ 元に戻す</button>
-      <button id="redo" title="Ctrl+Y">↷ やり直す</button>
-      <button id="answer">答えを見る</button>
-      <button id="clear">はじめからやり直す</button>
-      <button id="explain-btn">解説</button>
-      <button id="truth-btn" title="原子式の真・偽のすべての組み合わせで、式が真か偽かを表にする">真理値表</button>
-      <button id="latex">LaTeX で書き出す</button>
-      <button id="lean" title="自然演繹の木を Lean 4 の証明（項）にする">Lean で書き出す</button>
-      <label class="check" title="→ が右から結び付くことなどを、括弧で確かめる"><input type="checkbox" id="fullparen"> 括弧を全部付ける</label>
-      <label class="check" id="intu-wrap" title="背理法（RAA）を使わない論理。¬¬p → p や p ∨ ¬p は証明できなくなる"><input type="checkbox" id="intu"> 直観主義（RAA を使わない）</label>
-      <label class="check" id="autoclose-wrap"><input type="checkbox" id="autoclose" checked> 仮定と同じ目標は自動で閉じる</label>
+      <div class="tb-group">
+        <button id="undo" class="icon" title="元に戻す（Ctrl+Z）" aria-label="元に戻す"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M8 5 4 9l4 4M4.5 9H12a4 4 0 0 1 0 8H9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button id="redo" class="icon" title="やり直す（Ctrl+Y）" aria-label="やり直す"><svg style="transform:scaleX(-1)" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M8 5 4 9l4 4M4.5 9H12a4 4 0 0 1 0 8H9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <div class="tb-group">
+        <button id="answer">答えを見る</button>
+        <button id="clear">はじめから</button>
+      </div>
+      <div class="tb-spacer"></div>
+      <div class="tb-group">
+        <button id="view-btn" class="pop-btn" aria-expanded="false">表示 ▾</button>
+        <button id="export-btn" class="pop-btn" aria-expanded="false">書き出す ▾</button>
+        <button id="next-prob">次の問題</button>
+      </div>
     </div>
-    <div id="status"></div>
-    <div id="msg"></div>
+    <div id="statusline"><div id="status"></div><div id="msg"></div></div>
     <div id="tree"></div>
     <section id="parts" hidden></section>
     <section id="explain" hidden></section>
@@ -63,12 +64,27 @@
 
 <main id="guide" hidden></main>
 
+<div id="view-pop" class="popover menu" hidden>
+  <label class="opt" id="explain-wrap"><input type="checkbox" id="explain-chk"><span><b>解説</b><small>木を、示したいことから順に言葉で読む</small></span></label>
+  <label class="opt" id="truth-wrap"><input type="checkbox" id="truth-chk"><span><b>真理値表</b><small>p, q の真・偽をすべて試す</small></span></label>
+  <hr>
+  <label class="opt"><input type="checkbox" id="fullparen"><span><b>括弧を全部付ける</b><small>結び付き方を目で確かめる</small></span></label>
+  <label class="opt" id="intu-wrap"><input type="checkbox" id="intu"><span><b>直観主義</b><small>背理法（RAA）を使わない</small></span></label>
+  <label class="opt" id="autoclose-wrap"><input type="checkbox" id="autoclose" checked><span><b>自動で閉じる</b><small>仮定と同じ目標は、すぐ閉じる</small></span></label>
+</div>
+<div id="export-pop" class="popover menu" hidden>
+  <button id="latex" class="item"><b>LaTeX</b><small>bussproofs の形。論文やノートに貼る</small></button>
+  <button id="lean" class="item"><b>Lean 4</b><small>そのまま Lean で確かめられる証明</small></button>
+</div>
+
 <!-- 押したときだけ重ねて出す（2026-12-20 利用者「問題なんて選んだらしばらく触らないんだし、ボタン押した時に現れるくらいでいい」） -->
 <div id="problems-pop" class="popover" hidden>
-  <p class="muted">押すと、いまのタブで始まる。印は 左が自然演繹、右がシーケント計算（✓ 自分で解いた、△ 答えを見た）。記録はこのブラウザに残る。</p>
+  <p class="pop-title">問題集</p>
+  <p class="legend"><span>✓ 自分で解いた</span><span>△ 答えを見た</span><span>左の印 自然演繹 ／ 右の印 シーケント計算</span></p>
   <div id="problem-list"></div>
 </div>
 <div id="help-pop" class="popover hint" hidden>
+        <p class="pop-title">Lean 4 の書き方で入れる</p>
         <p><code>\</code> のあとに名前を打って空白を打つと、記号に変わる（VS Code の Lean 拡張と同じ）。</p>
         <table class="abbr">
           <tr><td>∧</td><td><code>\and</code></td><td><code>/\</code></td><td>かつ</td></tr>
