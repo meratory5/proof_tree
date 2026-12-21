@@ -53,7 +53,15 @@
         <button id="next-prob">次の問題</button>
       </div>
     </div>
-    <div id="statusline"><div id="status"></div><div id="msg"></div></div>
+    <div id="statusline"><div id="status"></div><div id="msg"></div>
+      <div id="zoombar" title="Ctrl を押しながらホイールでも拡大・縮小できる。木はつかんで動かせる">
+        <button id="zoom-out" class="icon" aria-label="縮小">−</button>
+        <button id="zoom-reset" class="zoom-val" title="100% に戻す">100%</button>
+        <button id="zoom-in" class="icon" aria-label="拡大">+</button>
+        <button id="zoom-fit">全体</button>
+      </div>
+    </div>
+    <div id="hyps" hidden></div>
     <div id="tree"></div>
     <section id="parts" hidden></section>
     <section id="explain" hidden></section>

@@ -131,6 +131,7 @@
     const m = $('#msg');
     m.innerHTML = text || '';
     m.className = !text ? '' : info ? 'tag' : 'err';
+    m.title = m.textContent;   // 長くて切れたときは、マウスを乗せると全部読める
   }
 
   // ---- 元に戻す・やり直す ----
@@ -363,9 +364,8 @@
     if (!ok) { update(); return; }
     st.sel = null;
     const notes = [];
-    if (bad) notes.push((intu() ? '直観主義論理では' : '') + '証明できない目標が ' + bad + ' 個あるので、そこは埋めていません。'
-      + (intu() ? '古典論理なら証明できるかもしれません（直観主義モードを切る）。' : '「元に戻す」で前の手を戻してください。'));
-    if (classical) notes.push('背理法（RAA）を使いました。RAA なしでは（直観主義論理では）示せない目標です。');
+    if (bad) notes.push('証明できない目標が ' + bad + ' 個（' + (intu() ? '直観主義を切ると示せるかも' : '「元に戻す」で戻せる') + '）');
+    if (classical) notes.push('背理法を使った答え');
     setMsg(notes.join(' '), !bad);
     S.explain = true;
     update();
@@ -502,8 +502,10 @@
   // 規則の説明は、マウスを乗せた規則の分だけを 1 行に出す。
   function descLine(text) { return html('div', 'desc ruledesc' + (text ? '' : ' empty'), text || '規則にマウスを乗せると、ここに説明'); }
   function hoverDesc(b, line, text) {
-    b.addEventListener('mouseenter', () => { line.innerHTML = text; });
-    b.addEventListener('focus', () => { line.innerHTML = text; });
+    // 空のときの「ここに説明」用の飾り（.empty）を外してから書く（付けたままだと、文が横に並んで崩れた。2026-12-22）
+    const show = () => { line.classList.remove('empty'); line.innerHTML = text; };
+    b.addEventListener('mouseenter', show);
+    b.addEventListener('focus', show);
   }
   // 式や項を選ぶ欄（規則の一覧の代わりに出す）
   function argForm(p, title, cands, candHTML, onPick, placeholder, parse, onCancel) {
@@ -539,7 +541,6 @@
     }
     if (n.rule) {
       p.appendChild(el('h3', null, n.rule === 'hyp' ? '選んだ葉' : '選んだ段'));
-      p.appendChild(html('div', 'fm-big', fm(n.goal)));
       p.appendChild(html('p', 'desc', n.rule === 'hyp'
         ? '仮定 ' + hypText(n.hyp) + ' で閉じています。'
         : '使った規則: ' + ndName(n.rule) + '。' + (ND_DESC[n.rule] || '')));
@@ -547,15 +548,13 @@
       return;
     }
     const g = n.goal;
-    p.appendChild(el('h3', null, '目標'));
-    p.appendChild(html('div', 'fm-big', fm(g)));
+    // 目標の式は右の木に出ているので、左には書かない（2026-12-22 利用者の指摘。長い式で折り返して見にくかった）
     const pr = goalStatus(n.ctx.map(h => h.f), g);
     if (!pr.ok) {
       p.appendChild(el('p', 'warn', pr.classicalOnly
         ? '直観主義論理では、いま使える仮定から証明できません（古典論理なら RAA で証明できます）。「元に戻す」か、直観主義モードを切ってください。'
         : 'いま使える仮定からは証明できません（反例: ' + L.counterText(pr.cm) + '）。「元に戻す」で前の手を戻してください。'));
     }
-    p.appendChild(html('div', 'desc', '使える仮定: ' + (n.ctx.length ? n.ctx.map(hypText).join('、 ') : 'なし')));
 
     // 式や項を選んでいる途中: 規則の一覧の代わりに、選ぶ欄だけを出す
     if (st.pending && st.pending.node === n) {
@@ -1069,7 +1068,6 @@
       return;
     }
     p.appendChild(el('h3', null, n.rule ? '選んだ段' : n.fail ? '閉じられない葉' : 'まだ閉じていないシーケント'));
-    p.appendChild(html('div', 'fm-big', seqHTML(n.L, n.R)));
     if (n.rule || n.fail) {
       if (n.rule) p.appendChild(el('p', 'desc', '使った規則: ' + n.rule + '。' + (SEQ_DESC[n.rule] || '')));
       if (n.fail) {
@@ -1596,6 +1594,7 @@
     $('#explain-chk').checked = !!S.explain;
     $('#truth-chk').checked = !!S.truth;
     $('#statusline').hidden = !st;
+    $('#hyps').hidden = true;
     if (!st) {
       tree.appendChild(emptyState());
       $('#panel').innerHTML = '';
@@ -1617,6 +1616,12 @@
     }
     if (S.mode === 'nd') {
       tree.appendChild(renderND(st.root, st));
+      // 選んだ目標で使える仮定を、木の上に並べる（2026-12-22 利用者「使える仮定をメインウィンドウに」）
+      const sel = st.sel && !st.sel.rule ? st.sel : null;
+      const hy = $('#hyps');
+      hy.hidden = !sel;
+      if (sel) hy.innerHTML = '<span class="hl-label">使える仮定</span>'
+        + (sel.ctx.length ? sel.ctx.map(h => '<span class="hyp">' + hypText(h) + '</span>').join('') : '<span class="none">なし</span>');
       panelND(st);
       const open = ndOpen(st.root).length;
       if (open) status.textContent = '残りの目標 ' + open;
@@ -1686,7 +1691,70 @@
     d.appendChild(b);
     return d;
   }
+  // ---- 木の拡大・縮小と、つかんで動かす（2026-12-22 利用者「ズームインやアウト、掴んでドラッグ（地図みたいに）」） ----
+  // 倍率は CSS の zoom で掛ける（transform と違って大きさが並びに効くので、はみ出た分はそのままスクロールで見られる）
+  const ZOOMS = [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2];
+  function applyZoom() {
+    const t = $('#tree');
+    [...t.children].forEach(c => { c.style.zoom = S.zoom || 1; });
+    $('#zoom-reset').textContent = Math.round((S.zoom || 1) * 100) + '%';
+  }
+  function setZoom(z, keepCenter) {
+    const t = $('#tree'), old = S.zoom || 1;
+    z = Math.min(2, Math.max(0.3, z));
+    const cx = t.scrollLeft + t.clientWidth / 2;
+    S.zoom = z;
+    applyZoom();
+    if (keepCenter) t.scrollLeft = cx * z / old - t.clientWidth / 2;
+  }
+  function stepZoom(dir) {
+    const z = S.zoom || 1;
+    const next = dir > 0 ? ZOOMS.find(x => x > z + 1e-6) : [...ZOOMS].reverse().find(x => x < z - 1e-6);
+    if (next) setZoom(next, true);
+  }
+  function fitZoom() {
+    const t = $('#tree');
+    S.zoom = 1;
+    applyZoom();
+    const w = Math.max(...[...t.children].map(c => c.scrollWidth), 1);
+    const avail = t.clientWidth - 24;
+    setZoom(w > avail ? Math.max(0.3, avail / w) : 1, false);
+    t.scrollLeft = 0;
+  }
+  function initTreePan() {
+    const t = $('#tree'), view = $('#view');
+    let start = null, moved = false;
+    t.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || e.target.closest('button, input, textarea')) return;
+      start = { x: e.clientX, y: e.clientY, sl: t.scrollLeft, st: view.scrollTop, id: e.pointerId };
+      moved = false;
+    });
+    t.addEventListener('pointermove', e => {
+      if (!start || e.pointerId !== start.id) return;
+      const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (!moved && Math.hypot(dx, dy) < 5) return;   // 5px までは、ただのクリック
+      if (!moved) { moved = true; t.setPointerCapture(e.pointerId); t.classList.add('panning'); }
+      t.scrollLeft = start.sl - dx;
+      view.scrollTop = start.st - dy;
+    });
+    const end = () => { if (start) { start = null; t.classList.remove('panning'); } };
+    t.addEventListener('pointerup', end);
+    t.addEventListener('pointercancel', end);
+    // 動かした後のクリックで、段を選んでしまわないように
+    t.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+    t.addEventListener('wheel', e => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      stepZoom(e.deltaY < 0 ? 1 : -1);
+    }, { passive: false });
+    $('#zoom-in').onclick = () => stepZoom(1);
+    $('#zoom-out').onclick = () => stepZoom(-1);
+    $('#zoom-reset').onclick = () => setZoom(1, true);
+    $('#zoom-fit').onclick = fitZoom;
+  }
+
   function renderNext() {
+    applyZoom();
     const b = $('#next-prob');
     b.hidden = S.mode === 'guide';
     const p = nextProblem();
@@ -1735,10 +1803,11 @@
   }
 
   // ---- 左の欄の幅を、境目のドラッグで変える（幅はブラウザに覚えておく） ----
-  const SIDE_KEY = 'proof_tree.sideWidth', SIDE_DEFAULT = 360;
+  const SIDE_KEY = 'proof_tree.sideWidth', SIDE_DEFAULT = 360, SIDE_MIN = 320;
   function setSide(w, save) {
     const max = Math.max(260, window.innerWidth * 0.7);
-    w = Math.round(Math.min(max, Math.max(220, w)));
+    // 左の欄は 320px より狭くしない（規則のボタンや入力欄が折り返して読みにくくなる。2026-12-22 利用者の指摘）
+    w = Math.round(Math.min(max, Math.max(SIDE_MIN, w)));
     $('#side').style.width = w + 'px';
     if (save) { try { localStorage.setItem(SIDE_KEY, String(w)); } catch (e) { /* 置けなくても動く */ } }
   }
@@ -1776,6 +1845,7 @@
     initSplitter();
     initPops();
     $('#next-prob').onclick = goNext;
+    initTreePan();
     abbrevInput($('#formula'));
     $('#start').onclick = start;
     $('#formula').onkeydown = e => { if (e.key === 'Enter') start(); };

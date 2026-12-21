@@ -588,6 +588,152 @@
     return null;
   }
 
+  // ---- 短い証明を探す（2026-12-22） ----
+  // 利用者「¬(p ∧ q) → (¬p ∨ ¬q) の証明図は流石に長すぎる。もっと短くできる」を受けて足した。
+  // 上の探索（G4ip の書き換え＋いちばん下で RAA、一階述語論理ではシーケント計算からの書き直し）は
+  // 必ず見つかるが、遠回りの木になりやすい（¬(p ∧ q) → (¬p ∨ ¬q) で 73 段）。
+  // ここでは、人が教科書で書く形（目標を分ける・仮定を使う・示せない所で背理法）だけを使い、
+  // 段の数（木の節の数）を 1 つずつ増やしながら探す。見つかった最初の木が、この探し方の中でいちばん小さい。
+  // 決まった回数で見つからなければ諦め、上の探索の木をそのまま使う。
+  const SHORT_STEPS = 400000;
+  const dsize = d => 1 + (d.kids || []).reduce((a, k) => a + dsize(k), 0);
+  function ndShort(ctx0, goal, maxSize, classical) {
+    const S = { n: 0 };
+    let eid = 0;
+    const entry = (f, d) => ({ f, d, id: ++eid });
+    const ctx1 = ctx0.map(c => entry(c.f, c.d));
+    const memo = new Map();   // 鍵 → {fail: その大きさまでは無い, proof}
+    const ckey = (ctx, g) => ctx.map(c => c.id).join(',') + '⊢' + key(g);
+    const tick = () => { if (++S.n > SHORT_STEPS) throw new Error('short: limit'); };
+
+    // ctx の仮定から、大きさ b 以下で g を示す、いちばん小さい木（無ければ null）
+    function prove(ctx, g, b) {
+      if (b < 1) return null;
+      const k = ckey(ctx, g);
+      let m = memo.get(k);
+      if (!m) { m = { fail: 0, proof: null }; memo.set(k, m); }
+      if (m.proof) return dsize(m.proof) <= b ? m.proof : null;
+      for (let s = m.fail + 1; s <= b; s++) {
+        const r = exact(ctx, g, s);
+        if (r) { m.proof = r; return r; }
+        m.fail = s;
+      }
+      return null;
+    }
+    // ちょうど大きさ s 以下で（それより小さいのは無いと分かっている前提で）探す
+    function exact(ctx, g, s) {
+      tick();
+      for (const c of ctx) if (eq(c.f, g) && dsize(c.d) <= s) return c.d;
+      if (s < 2) return null;
+      // 目標を分ける
+      const gi = (g.t === 'imp' || g.t === 'not') ? asImp(g) : null;
+      if (gi) {
+        const v = mkVar(gi.a);
+        const body = prove([...ctx, entry(gi.a, hypD(v))], gi.b, s - 1);
+        if (body) return lamD(g, v, body);
+      }
+      if (g.t === 'and') {
+        const r = two(ctx, g.a, ctx, g.b, s - 1);
+        if (r) return { rule: '∧I', f: g, kids: r };
+      }
+      if (g.t === 'all') {
+        const a = freshName(ctxNames(ctx, g));
+        const body = prove(ctx, inst(g, a), s - 1);
+        if (body) return { rule: '∀I', f: g, kids: [body], eigen: a };
+      }
+      if (g.t === 'or') {
+        let d = prove(ctx, g.a, s - 1);
+        if (d) return { rule: '∨I左', f: g, kids: [d] };
+        d = prove(ctx, g.b, s - 1);
+        if (d) return { rule: '∨I右', f: g, kids: [d] };
+      }
+      if (g.t === 'ex') {
+        for (const t of termsOf(ctx, g)) {
+          const d = prove(ctx, inst(g, t), s - 1);
+          if (d) return { rule: '∃I', f: g, kids: [d], term: t };
+        }
+      }
+      // 仮定を使う（→E ¬E ∧E ∀E を重ねて、目標の形にする）
+      for (const c of ctx) {
+        const r = use(ctx, c.f, c.d, g, s);
+        if (r) return r;
+      }
+      // 仮定で場合分け（∨E）・名前を付ける（∃E）
+      for (let i = 0; i < ctx.length; i++) {
+        const c = ctx[i];
+        if (c.spent) continue;
+        const rest = ctx.map((x, j) => j === i ? Object.assign({}, x, { spent: true }) : x);
+        if (c.f.t === 'or' && !ctx.some(x => eq(x.f, c.f.a) || eq(x.f, c.f.b))) {
+          const va = mkVar(c.f.a), vb = mkVar(c.f.b);
+          const r = two([...rest, entry(c.f.a, hypD(va))], g, [...rest, entry(c.f.b, hypD(vb))], g, s - 1 - dsize(c.d));
+          if (r) return { rule: '∨E', f: g, kids: [c.d, ...r], vars: [va, vb] };
+        }
+        if (c.f.t === 'ex') {
+          const a = freshName(ctxNames(ctx, g));
+          const v = mkVar(inst(c.f, a));
+          const d1 = prove([...rest, entry(v.f, hypD(v))], g, s - 1 - dsize(c.d));
+          if (d1) return { rule: '∃E', f: g, kids: [c.d, d1], vars: [v], eigen: a };
+        }
+      }
+      // 背理法: 示したいことの否定を仮定して、矛盾を出す
+      if (classical && g.t !== 'bot' && !(g.t === 'imp' || g.t === 'not' || g.t === 'and' || g.t === 'all')
+        && !ctx.some(x => x.f.t === 'not' && eq(x.f.a, g))) {
+        const v = mkVar(Not(g));
+        const d = prove([...ctx, entry(v.f, hypD(v))], Bot, s - 1);
+        if (d) return { rule: 'RAA', f: g, kids: [d], vars: [v] };
+      }
+      return null;
+    }
+    // 2 つの目標を、合わせて大きさ b 以下で（1 つめをいちばん小さく取り、残りを 2 つめに）
+    function two(c1, g1, c2, g2, b) {
+      const d1 = prove(c1, g1, b - 1);
+      if (!d1) return null;
+      const d2 = prove(c2, g2, b - dsize(d1));
+      return d2 ? [d1, d2] : null;
+    }
+    // 仮定（またはそこから出した式）f（導出 d）を、除去の規則で g の形まで持っていく。全体の大きさ s 以下
+    function use(ctx, f, d, g, s) {
+      const sz = dsize(d);
+      if (sz > s) return null;
+      if (eq(f, g)) return d;
+      if (f.t === 'bot') return sz + 1 <= s ? botE(d, g) : null;
+      if (f.t === 'and') {
+        return use(ctx, f.a, { rule: '∧E', f: f.a, kids: [d] }, g, s)
+          || use(ctx, f.b, { rule: '∧E', f: f.b, kids: [d] }, g, s);
+      }
+      const im = asImp(f);
+      if (im) {
+        // 前（A）を示して、後ろ（B、¬A なら ⊥）を使う。後ろを使う分の大きさが少なくとも 1 要る
+        if (!couldReach(im.b, g)) return null;
+        const pa = prove(ctx, im.a, s - sz - 1);
+        if (!pa) return null;
+        return use(ctx, im.b, appD(d, pa), g, s);
+      }
+      if (f.t === 'all') {
+        for (const t of termsOf(ctx, g)) {
+          const x = inst(f, t);
+          const r = use(ctx, x, { rule: '∀E', f: x, kids: [d], term: t }, g, s);
+          if (r) return r;
+        }
+      }
+      return null;
+    }
+    // f を除去の規則で崩していって、g（または ⊥ から ⊥E で g）に届きうるか（届かない道を早く捨てる）
+    function couldReach(f, g) {
+      if (eq(f, g) || f.t === 'bot') return true;
+      if (f.t === 'and') return couldReach(f.a, g) || couldReach(f.b, g);
+      const im = asImp(f);
+      if (im) return couldReach(im.b, g);
+      if (f.t === 'all') return true; // 中に入れるもの次第なので、ここでは捨てない
+      return false;
+    }
+    try {
+      return prove(ctx1, goal, maxSize);
+    } catch (e) {
+      return null;
+    }
+  }
+
   // ---- シーケント計算 G3c の証明を、自然演繹（古典）に直す ----
   // Γ ⊢ Δ の証明から、Γ と ¬Δ を仮定して ⊥ を導く。EL[key(A)] = A の導出、ER[key(A)] = ¬A の導出。
   function seqToND(t, ctx, goal) {
@@ -730,6 +876,8 @@
   function ndProve(premises, goal, opts = {}) {
     const premVars = premises.map(mkVar);
     const ctx = premVars.map(v => ({ f: v.f, d: hypD(v) }));
+    // 古典論理の木は、短い証明が見つかればそちらにする（ndShort）
+    const shorter = d => { const r = ndShort(ctx, goal, dsize(d) - 1, true); return r || d; };
     const S = newS();
     const fol = [...premises, goal].some(isFOL);
     let d = null;
@@ -747,11 +895,12 @@
       // 自然演繹に直す（seqToND）。木は大きくなるが、G3c で見つかれば必ず作れる
       const t = auto(premises, [goal]);
       if (findFail(t)) return null;
-      return { proof: seqToND(t, ctx, goal), premVars, classical: true };
+      const long = seqToND(t, ctx, goal);
+      return { proof: shorter(long), premVars, classical: true };
     }
     const d2 = ndClassical(ctx, goal, S);
     if (!d2) return null; // Glivenko の定理から、ここには来ないはず
-    return { proof: d2, premVars, classical: true };
+    return { proof: shorter(d2), premVars, classical: true };
   }
 
   // 直観主義論理で Γ ⊢ G が言えるか（G4ip は直観主義の命題論理で完全なので、見つからなければ言えない）
