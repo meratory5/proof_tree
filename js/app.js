@@ -423,7 +423,11 @@
       '∃I': () => '目標が「ある（∃）」の形です。' + g.v + ' に ' + d.term + ' を入れた ' + fm(L.inst(g, d.term)) + ' を示します（∃I）。',
       '∃E': () => fm(major) + ' を使います（∃E）。そういう変数を 1 つ置いて、目標を示します。',
     };
-    return { text: T[rule](), rule, arg: ['∧E', '→E', '∨E', '¬E', '∀E', '∃E'].includes(rule) ? major : rule === '∃I' ? d.term : null, plan };
+    const how = { 'hyp': '「仮定で閉じる」', 'RAA': '「そのほか」の RAA', '⊥E': '「そのほか」の ⊥E' }[rule]
+      || (['∧E', '→E', '∨E', '¬E', '∀E', '∃E'].includes(rule)
+        ? '木の上の使える仮定から、' + fm(major) + ' か、それを含む仮定を押す（または「除去」の ' + ndName(rule) + ' を押して ' + fm(major) + ' を選ぶ）'
+        : '「導入」の ' + ndName(rule));
+    return { text: T[rule]() + '<br><span class="how">自分でやるなら: ' + how + '</span>', rule, arg: ['∧E', '→E', '∨E', '¬E', '∀E', '∃E'].includes(rule) ? major : rule === '∃I' ? d.term : null, plan };
   }
 
   function ndCandidates(n, rule) {
@@ -440,6 +444,39 @@
     return [];
   }
 
+  // 仮定 1 つを、いまの目標にどう使えるか（2026-12-22 利用者「やる動作を自分でどう選ぶのか」）。
+  // 仮定そのものと、除去で取り出せる中身（∧ の左右、→ の右）を主な式にして、1 手で使える規則を挙げる
+  function hypMoves(n, f) {
+    const g = n.goal, out = [];
+    const path = [];
+    (function walk(x) { path.push(x); if (x.t === 'and') { walk(x.a); walk(x.b); } else if (x.t === 'imp') walk(x.b); })(f);
+    if (L.eq(f, g)) out.push({ rule: 'hyp', text: '目標と同じ式なので、この仮定で閉じる' });
+    path.forEach(x => {
+      const inner = x === f ? '' : '（' + fm(f) + ' の中の ' + fm(x) + ' を使う）';
+      if (x.t === 'and' && (L.eq(x.a, g) || L.eq(x.b, g))) out.push({ rule: '∧E', arg: x, text: fm(x) + ' から ' + fm(g) + ' を取り出す' + inner });
+      if (x.t === 'imp' && L.eq(x.b, g)) out.push({ rule: '→E', arg: x, text: fm(x.a) + ' を示せば、' + fm(x) + ' で ' + fm(g) + ' が出る' + inner });
+      if (x.t === 'not' && g.t === 'bot') out.push({ rule: '¬E', arg: x, text: fm(x) + ' と ' + fm(x.a) + ' から矛盾 ⊥ を出す。あとで ' + fm(x.a) + ' を示す' + inner });
+      if (x.t === 'all' && findTerm(x, g, termCands(n)) != null) out.push({ rule: '∀E', arg: x, text: fm(x) + ' の ' + x.v + ' に入れて ' + fm(g) + ' を得る' + inner });
+    });
+    if (f.t === 'or') out.push({ rule: '∨E', arg: f, text: fm(f.a) + ' の場合と ' + fm(f.b) + ' の場合に分けて、どちらでも ' + fm(g) + ' を示す' });
+    if (f.t === 'ex') out.push({ rule: '∃E', arg: f, text: '「' + fm(f) + '」を満たすものを 1 つ置いて、' + fm(g) + ' を示す' });
+    if (f.t === 'bot' && g.t !== 'bot') out.push({ rule: '⊥E', text: '矛盾 ⊥ からは何でも言える。上にできる ⊥ は、この仮定で閉じる' });
+    return out;
+  }
+  // すぐには使えない仮定に、何が取り出せるかを書く
+  function hypWhy(n, f) {
+    const g = n.goal;
+    if (g.t === 'or' && (L.eq(g.a, f) || L.eq(g.b, f)))
+      return '目標 ' + fm(g) + ' の' + (L.eq(g.a, f) ? '左' : '右') + 'がこの仮定と同じです。「導入」の ∨I（' + (L.eq(g.a, f) ? '左' : '右') + 'を示す）で目標を ' + fm(f) + ' にすると、この仮定で閉じられます。';
+    switch (f.t) {
+      case 'and': return 'この仮定から取り出せるのは ' + fm(f.a) + ' と ' + fm(f.b) + '。いまの目標 ' + fm(g) + ' はそのどちらでもないので、ここではまだ使えません。';
+      case 'imp': return fm(f.a) + ' を示せば ' + fm(f.b) + ' が手に入ります。目標が ' + fm(f.b) + ' になったところで使えます（→E）。';
+      case 'not': return '目標が矛盾 ⊥ のときに使えます（¬E: ' + fm(f) + ' と ' + fm(f.a) + ' から ⊥）。目標を ⊥ にするのは、¬I・RAA・⊥E です。';
+      case 'all': return fm(f) + ' の ' + f.v + ' に何かを入れた形が目標になったところで使えます（∀E）。';
+      default: return 'この仮定は、いまの目標 ' + fm(g) + ' にはそのままでは使えません。目標を分ける（導入）と、使える場面が来るかもしれません。';
+    }
+  }
+
   function ndLabel(n) { return ndName(n.rule) + (n.dis != null ? sup(n.dis) : ''); }
   // 段の名前の横に、固有変数や入れた項を小さく書く（∀I の a、∀E の t）
   function ndLabelFull(n) {
@@ -449,7 +486,7 @@
 
   function renderND(n, st) {
     const c = el('div', 'pt-concl');
-    c.onclick = () => { st.sel = n; st.pending = null; st.hint = null; update(); };
+    c.onclick = () => { st.sel = n; st.pending = null; st.hint = null; st.use = null; update(); };
     if (st.sel === n) c.classList.add('sel');
     if (n.rule === 'hyp') {
       const h = n.hyp;
@@ -472,6 +509,7 @@
   function ndDo(st, n, rule, arg, plan) {
     if (act(st, () => { ndApply(st, n, rule, arg); if (plan) passPlan(n, plan); })) {
       st.pending = null;
+      st.use = null;
       st.sel = ndOpen(n)[0] || ndOpen(st.root)[0] || null;
       setMsg('');
     }
@@ -567,6 +605,22 @@
         isTerm ? 'x に入れる名前（例: a）' : '式を入れる（\\and なども使える）',
         v => isTerm ? v.trim() : L.parseFormula(v),
         () => { st.pending = null; update(); });
+      return;
+    }
+
+    // 木の上の「使える仮定」を押したとき: その仮定で打てる手だけを出す
+    if (st.use && st.use.node === n) {
+      const f = st.use.h.f;
+      const box_ = el('div', 'argform usebox');
+      box_.appendChild(html('p', null, hypText(st.use.h) + ' を使う'));
+      const mv = hypMoves(n, f);
+      if (mv.length) {
+        const d = el('div', 'moves');
+        mv.forEach(m => d.appendChild(btn('<b>' + ndName(m.rule) + '</b> ' + m.text, '', () => ndDo(st, n, m.rule, m.arg))));
+        box_.appendChild(d);
+      } else box_.appendChild(html('p', 'muted', hypWhy(n, f)));
+      box_.appendChild(btn('← 規則の一覧に戻る', 'Esc', () => { st.use = null; update(); }, 'back'));
+      p.appendChild(box_);
       return;
     }
 
@@ -1620,8 +1674,18 @@
       const sel = st.sel && !st.sel.rule ? st.sel : null;
       const hy = $('#hyps');
       hy.hidden = !sel;
-      if (sel) hy.innerHTML = '<span class="hl-label">使える仮定</span>'
-        + (sel.ctx.length ? sel.ctx.map(h => '<span class="hyp">' + hypText(h) + '</span>').join('') : '<span class="none">なし</span>');
+      if (sel) {
+        hy.innerHTML = '<span class="hl-label">使える仮定</span>' + (sel.ctx.length ? '' : '<span class="none">なし</span>');
+        // 押すと、その仮定をこの目標にどう使えるかが左に出る（仮定から考える入口）
+        sel.ctx.forEach(h => {
+          const on = st.use && st.use.node === sel && st.use.h === h;
+          const b = btn(hypText(h), 'この仮定で、いまの目標に打てる手を見る', () => {
+            st.use = on ? null : { node: sel, h }; st.pending = null; st.hint = null; update();
+          }, 'hyp' + (on ? ' on' : ''));
+          hy.appendChild(b);
+        });
+        if (sel.ctx.length) hy.appendChild(el('span', 'hl-note', '押すと、その仮定で打てる手が出ます'));
+      }
       panelND(st);
       const open = ndOpen(st.root).length;
       if (open) status.textContent = '残りの目標 ' + open;

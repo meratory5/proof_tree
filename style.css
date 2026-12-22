@@ -365,6 +365,13 @@ dl.glossary dd { margin: 0; color: #374151; }
 #hyps .hl-label { font-size: 13px; color: var(--sub); margin-right: 4px; }
 #hyps .hyp { font-family: 'LM Roman', 'LM Math', 'Cambria Math', serif; font-size: 16px; padding: 1px 10px; border: 1px solid var(--line); border-radius: 999px; background: #fff; }
 #hyps .none { color: var(--sub); font-size: 13px; }
+#hyps button.hyp { cursor: pointer; color: var(--ink); }
+#hyps button.hyp:hover { border-color: var(--sub); }
+#hyps button.hyp.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+#hyps .hl-note { font-size: 12px; color: var(--sub); }
+#panel .usebox .moves { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+#panel .usebox .moves button { text-align: left; white-space: normal; line-height: 1.5; }
+.hintbox .how { font-size: 13px; color: var(--sub); }
 #panel .ruledesc.empty { display: flex; }
 #panel .ruledesc:not(.empty) { display: block; text-align: left; }
 /* 規則の組: 名前を上に置いて、ボタンに幅を全部使わせる（∀E ∃E まで 1 行に入るように） */
